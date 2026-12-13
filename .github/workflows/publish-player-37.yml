@@ -1,0 +1,29 @@
+name: Publish verified player APK
+on:
+  push:
+    branches: [main]
+    paths: ['Nusantara-Night-2.1.8-Build-37.apk']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify signed file and publish existing draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=Nusantara-Night-2.1.8-Build-37.apk
+          expected=106d938639d319b41f04e29b4a7dcb4e169d2f2e948899839c2e002bf354e8f7
+          tag=v2.1.8-build-37
+          endpoint="repos/$GH_REPO/releases/480244767"
+          test "$(gh api "$endpoint" --jq '.draft and (.tag_name == "v2.1.8-build-37") and (.assets|length==0)')" = true
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/$file?ref=$GITHUB_SHA" > "$file"
+          echo "$expected  $file" | sha256sum -c -
+          gh release upload "$tag" "$file"
+          test "$(gh api "$endpoint" --jq '.assets[0].digest')" = "sha256:$expected"
+          gh api -X PATCH "$endpoint" -F draft=false --jq .html_url
