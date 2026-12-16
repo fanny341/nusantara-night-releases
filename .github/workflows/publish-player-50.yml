@@ -1,0 +1,31 @@
+name: Publish verified player APK 50
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-player-50.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify player package and publish draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=Nusantara-Night-3.1.0-Build-50.apk
+          expected=0d624d56d9f96348db9750445b9fe3caaf0ac19809d8495bf47567974e3900ec
+          tag=v3.1.0-build-50
+          endpoint="repos/$GH_REPO/releases/484443777"
+          test "$(gh api "$endpoint" --jq '.draft and (.tag_name == "v3.1.0-build-50") and (.assets|length==0)')" = true
+          echo "$expected  $file" | sha256sum -c -
+          gh release upload "$tag" "$file"
+          test "$(gh api "$endpoint" --jq '.assets[0].digest')" = "sha256:$expected"
+          gh api -X PATCH "$endpoint" -F draft=false --jq .html_url
